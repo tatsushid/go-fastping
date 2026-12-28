@@ -485,10 +485,16 @@ func (p *Pinger) sendICMP(conn, conn6 *icmp.PacketConn) (map[string]*net.IPAddr,
 	p.mu.Lock()
 	p.id = rand.Intn(0xffff)
 	p.seq = rand.Intn(0xffff)
+	// Snapshot the addresses so concurrent additions and removals are safe
+	// without holding the mutex during packet writes.
+	addrs := make(map[string]*net.IPAddr, len(p.addrs))
+	for key, addr := range p.addrs {
+		addrs[key] = addr
+	}
 	p.mu.Unlock()
 	queue := make(map[string]*net.IPAddr)
 	wg := new(sync.WaitGroup)
-	for key, addr := range p.addrs {
+	for key, addr := range addrs {
 		var typ icmp.Type
 		var cn *icmp.PacketConn
 		if isIPv4(addr.IP) {
