@@ -432,3 +432,24 @@ func TestPayloadSizeCustom(t *testing.T) {
 		t.Errorf("Payload size incorrect: got %d, expected: %d", len(d), 64)
 	}
 }
+
+func TestConcurrentAddressChanges(t *testing.T) {
+	p := NewPinger()
+	addr := &net.IPAddr{IP: net.IPv4(127, 0, 0, 1)}
+	p.AddIPAddr(addr)
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		for i := 0; i < 100; i++ {
+			p.RemoveIPAddr(addr)
+			p.AddIPAddr(addr)
+		}
+	}()
+	for i := 0; i < 100; i++ {
+		// Nil connections exercise address selection without sending packets.
+		if _, err := p.sendICMP(nil, nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	<-done
+}
